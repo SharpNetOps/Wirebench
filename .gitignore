@@ -1,0 +1,18 @@
+# Build products and local packaging
+/target/
+/labs/*/target/
+/dist/
+__pycache__/
+*.pyc
+
+# Local tools and secrets
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

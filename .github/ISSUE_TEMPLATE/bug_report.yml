@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with Wirebench, an ELF or a serial connection
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Include the keys you pressed, what you expected and the actual result.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: System and version
+      placeholder: Windows 11, Windows Terminal, Wirebench 0.1.0 portable
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Board and connection, if relevant
+      placeholder: ESP32-C3 SuperMini, native USB, 115200 baud
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Remove secrets, device identifiers, private paths and serial numbers.
+      render: text

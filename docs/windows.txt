@@ -1,0 +1,35 @@
+WIREBENCH  /  SharpNeTops
+Windows x64 portable edition
+
+Extract the entire ZIP into a writable folder. Keep wirebench.exe,
+espflash.exe, labs and firmware together. Open wirebench.exe or run
+.\wirebench.exe in Windows Terminal from the extracted directory.
+
+TRY IT WITHOUT A BOARD
+The included ESP32-C3 ELF opens in Inspect ELF. Press Space to see its
+CPU, entry address and memory sections. Press ? for the current tool's
+guide. Use a window at least 64 columns wide and 20 rows tall.
+
+CONNECT AN ESP
+1. Press 5, then P. Select the board's COM port and press Enter.
+2. Press Space to read board info. This can reset the board.
+3. Only use the included demo on an ESP32-C3 with native USB Serial/JTAG
+   and an active-low LED on GPIO8. Flashing overwrites existing firmware.
+4. Press 3, then Space. Check the ELF and COM port. Press Y to write
+   or Esc to cancel. Keep the USB cable connected until flashing ends.
+5. Press 4, then Space to monitor. Press Enter, type ping and press Enter
+   again. Try led blink, led off, status or help. X closes the monitor.
+
+REBUILD THE DEMO
+Install Rust with rustup from https://rustup.rs and follow the prompt
+for Microsoft C++ build tools. Open a new PowerShell window and run
+rustup target add riscv32imc-unknown-none-elf
+
+Launch Wirebench again, press 1 and leave Target on Auto. Press Space.
+Cargo downloads dependencies on the first build. The newly compiled ELF
+replaces the preselected demo for this session. Only build trusted code.
+
+TROUBLESHOOTING
+Check the COM number in Device Manager. Close other serial tools and
+press P then R to rescan. Reconnect the board if the port changes.
+This portable build is unsigned. See LICENSE and licenses/ for notices.

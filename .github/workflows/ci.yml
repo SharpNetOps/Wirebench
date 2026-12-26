@@ -1,0 +1,80 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: rustup default stable
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo test --locked --manifest-path labs/hello-elf/Cargo.toml
+      # Keep the repository root as the working directory for the host tests.
+      - run: cargo test --locked --lib --manifest-path labs/esp32c3-test/Cargo.toml
+      - run: cargo run --locked -- --version
+
+  firmware:
+    name: ESP32-C3 firmware
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: labs/esp32c3-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target riscv32imc-unknown-none-elf
+      - run: rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --release --locked -- -D warnings
+      - run: cargo build --release --locked
+
+  windows-package:
+    name: Portable Windows x64 ZIP
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, firmware]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target riscv32imc-unknown-none-elf
+      - run: rustup default stable
+      - run: python scripts/package_windows.py
+      - name: Test the extracted executable and convert the demo offline
+        shell: pwsh
+        run: |
+          $archive = Get-Item dist/*-windows-x64.zip
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath smoke
+          Set-Location (Join-Path smoke $archive.BaseName)
+          .\wirebench.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\espflash.exe --skip-update-check save-image --chip esp32c3 --flash-size 4mb --merge --skip-padding firmware/sharpnetops-esp32c3.elf check.bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path check.bin)) { throw "No image produced" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wirebench-windows-x64
+          path: |
+            dist/*-windows-x64.zip
+            dist/*-windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
