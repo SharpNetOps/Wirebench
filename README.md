@@ -8,7 +8,7 @@ A keyboard-driven Rust terminal workbench for building firmware, inspecting ELF 
 
 ![Wirebench showing an ESP32-C3 ELF and its section sizes](docs/wirebench.png)
 
-[Features](#features) · [Quick start](#quick-start) · [Windows portable bundle](#windows-x64-portable-bundle) · [ESP32-C3 demo](#esp32-c3-demo) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[Features](#features) · [Quick start](#quick-start) 
 
 ## Features
 
