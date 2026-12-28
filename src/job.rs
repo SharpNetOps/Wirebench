@@ -133,6 +133,16 @@ fn wait(child: &mut Child, input: &Receiver<Control>, authorizing: bool) -> io::
                     };
                     let _ = killpg(Pid::from_raw(child.id() as i32), Signal::SIGKILL);
                 }
+                #[cfg(windows)]
+                {
+                    // Kill the full process tree so child rustc processes do not linger.
+                    let _ = Command::new("taskkill")
+                        .args(["/T", "/F", "/PID", &child.id().to_string()])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
                 let _ = child.kill();
                 child.wait()?;
                 return Err(io::Error::other("Cancelled"));
