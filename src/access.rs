@@ -65,6 +65,8 @@ pub struct Request {
     #[cfg(target_os = "linux")]
     inode: u64,
     #[cfg(target_os = "linux")]
+    rdev: u64,
+    #[cfg(target_os = "linux")]
     uid: u32,
 }
 
@@ -93,6 +95,7 @@ impl Request {
         Some(Self {
             device: device.into(),
             inode: meta.ino(),
+            rdev: meta.rdev(),
             uid: getuid().as_raw(),
         })
     }
@@ -116,6 +119,8 @@ impl Request {
     fn build_command(&self) -> Command {
         // Only the system ACL utility runs via the OS authorization agent.
         // Never elevate Wirebench, Cargo, a shell, or the flashing tool.
+        // Note: /usr/bin/setfacl accepts a path (not an fd), so Request binds
+        // both inode and rdev and re-validates immediately before spawning.
         let mut cmd = Command::new("/usr/bin/pkexec");
         cmd.args([
             "--disable-internal-agent",
@@ -167,6 +172,7 @@ mod tests {
         let request = Request {
             device: "/dev/ttyACM4".into(),
             inode: 7,
+            rdev: 166 << 8,
             uid: 1234,
         };
         assert!(request.command("/dev/null").is_err());

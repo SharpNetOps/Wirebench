@@ -31,11 +31,18 @@ def espflash_source():
 
 def build(project, target, binary, target_dir, manifests, *flags):
     # Cargo reads target-specific .cargo/config.toml from its working directory.
-    remap = [
-        f"--remap-path-prefix={Path.home()}=home",
-        f"--remap-path-prefix={ROOT}=wirebench",
-        f"--remap-path-prefix={project}=source/{binary}",
-    ]
+    # Remap both native and POSIX path forms so local home directories do not leak.
+    remap = []
+    seen = set()
+    for base, label in (
+        (Path.home().resolve(), "home"),
+        (ROOT.resolve(), "wirebench"),
+        (project.resolve(), f"source/{binary}"),
+    ):
+        for variant in (str(base), base.as_posix()):
+            if variant not in seen:
+                seen.add(variant)
+                remap.append(f"--remap-path-prefix={variant}={label}")
     cmd = [
         "cargo", "build", "--release", "--locked", "--target", target,
         "--config", f"target.{target}.rustflags={json.dumps(remap, ensure_ascii=False)}",
@@ -53,7 +60,17 @@ def build(project, target, binary, target_dir, manifests, *flags):
             executable = Path(msg["executable"])
     if not executable or not executable.is_file():
         raise RuntimeError(f"Cargo did not produce {binary}")
+    verify_no_home_leak(executable)
     return executable
+
+
+def verify_no_home_leak(artifact):
+    data = artifact.read_bytes().lower()
+    home = Path.home().resolve()
+    for variant in (str(home), home.as_posix()):
+        needle = variant.lower().encode("utf-8")
+        if needle and needle in data:
+            raise RuntimeError(f"Home directory path leaked into {artifact.name}")
 
 
 def notices(manifests):

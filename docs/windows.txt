@@ -1,9 +1,10 @@
 WIREBENCH  /  SharpNeTops
 Windows x64 portable edition
 
-Extract the entire ZIP into a writable folder. Keep wirebench.exe,
-espflash.exe, labs and firmware together. Open wirebench.exe or run
-.\wirebench.exe in Windows Terminal from the extracted directory.
+Extract the entire ZIP into a user-private writable folder (not a shared
+directory like C:\Temp). Keep wirebench.exe, espflash.exe, labs and
+firmware together. Open wirebench.exe or run .\wirebench.exe in Windows
+Terminal from the extracted directory.
 
 TRY IT WITHOUT A BOARD
 The included ESP32-C3 ELF opens in Inspect ELF. Press Space to see its

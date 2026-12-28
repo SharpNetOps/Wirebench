@@ -245,7 +245,14 @@ fn riscv_elf_requires_explicit_review() {
     ] {
         elf[offset] = byte;
     }
-    let path = std::env::temp_dir().join(format!("wirebench-{}-example.elf", std::process::id()));
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "wirebench-{}-{nanos}-example.elf",
+        std::process::id()
+    ));
     let mut file = std::fs::File::create_new(&path).unwrap();
     std::io::Write::write_all(&mut file, &elf).unwrap();
     drop(file);
@@ -263,11 +270,10 @@ fn riscv_elf_requires_explicit_review() {
     let review = render(&a, 80, 24);
     assert!(review.contains("COM17"));
     assert!(review.contains("Riscv32"));
-    std::fs::OpenOptions::new()
-        .append(true)
-        .open(&path)
-        .and_then(|mut file| std::io::Write::write_all(&mut file, &[0]))
-        .unwrap();
+    // Mutate a byte in place (same file size and potentially identical mtime)
+    // to confirm the content hash detects the swap.
+    elf[80] = 0x42;
+    std::fs::write(&path, elf).unwrap();
     press(&mut a, Char('y'));
     assert!(a.running.is_none());
     assert!(a.log.back().unwrap().1.contains("changed"));
@@ -285,7 +291,14 @@ fn denied_access_stops_all_serial_actions_without_starting_a_job() {
     if nix::unistd::getuid().is_root() {
         return;
     }
-    let path = std::env::temp_dir().join(format!("wirebench-restricted-{}", std::process::id()));
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "wirebench-restricted-{}-{nanos}",
+        std::process::id()
+    ));
     let file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
