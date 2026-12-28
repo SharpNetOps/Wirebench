@@ -5,6 +5,7 @@ edition = "2024"
 license = "MIT"
 authors = ["SharpNeTops"]
 description = "Terminal workbench for Rust firmware, ELF inspection, ESP flashing and serial I/O"
+repository = "https://github.com/SharpNetOps/Wirebench"
 readme = "README.md"
 keywords = ["esp32", "embedded", "serial", "tui", "firmware"]
 categories = ["command-line-utilities", "development-tools"]
