@@ -1,137 +1,212 @@
 # Wirebench
 
-A keyboard-driven Rust workbench for building firmware, reading ELF files and working with serial devices. The terminal interface is in English. A 110 × 25 terminal gives you a contextual guide and an ELF section chart. The compact layout works down to 64 × 20.
+A keyboard-driven Rust terminal workbench for building firmware, inspecting ELF files, flashing Espressif chips, and talking over serial.
 
-The SharpNeTops ASCII intro lasts 1.9 seconds. Press Space to skip it, or Q to quit.
+- Works in terminals from **64 × 20** up (at **110 × 25** or larger you also get the contextual field guide and ELF section chart).
+- Cross-platform desktop TUI (**Windows**, **Linux**, **macOS**) with an English interface.
+- Opens with a 1.9-second SharpNeTops ASCII intro — press any key to skip it, or **Q** / **Ctrl+C** to quit.
 
 ![Wirebench showing an ESP32-C3 ELF and its section sizes](docs/wirebench.png)
 
-## Windows x64
+[Features](#features) · [Quick start](#quick-start) · [Windows portable bundle](#windows-x64-portable-bundle) · [ESP32-C3 demo](#esp32-c3-demo) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
-Extract the entire `Wirebench-v0.1.0-windows-x64.zip` into a writable folder. Open `wirebench.exe` or run `.\wirebench.exe` in Windows Terminal. Keep the included `espflash.exe`, `firmware` and `labs` folders together.
+## Features
 
-Press **Space** after the intro to inspect the bundled ESP32-C3 ELF without a board or Rust installation. Press **?** for help. The portable build is unsigned. The executable and offline inspection have been tested under Wine. Physical Windows COM ports still need verification.
+1. **Build firmware** — Runs `cargo build` inside your project directory using Cargo's JSON output to pick the resulting executable automatically (respecting `.cargo/config.toml`).
+2. **Inspect ELF** — Reads architecture, entry point, load segments, and `.text` / `.rodata` / `.data` / `.bss` sizes offline, with a visual size chart in wide terminals.
+3. **Flash ESP** — Verifies that the selected file is a little-endian 32-bit RISC-V or Xtensa ELF with a loadable segment, shows an explicit confirmation dialog, and writes via `espflash`.
+4. **Serial monitor** — Built-in 8N1 serial terminal in Rust with line transmit (`LF`), idle flushing, scrollback (latest 1,000 lines), and clean port release.
+5. **Board info** — Queries chip details and flash capacity via `espflash board-info`.
 
-[Windows quick start](docs/windows.txt) · [ESP32-C3 and GPIO8 commands](labs/esp32c3-test/README.md) · [Keyboard shortcuts](#keyboard)
+## Quick start
 
-## Run from source
+### Prerequisites
 
-Install [stable Rust](https://rust-lang.org/tools/install/). On Windows, follow the installer prompts for the Microsoft C++ build tools. Open a new terminal at the repository root and run
+- [Stable Rust](https://rust-lang.org/tools/install/) (edition 2024). On Windows, install the **Microsoft C++ Build Tools** (Visual Studio Build Tools with the C++ workload) when prompted by `rustup`.
+- For the bundled **ESP32-C3** firmware lab:
+  ```sh
+  rustup target add riscv32imc-unknown-none-elf
+  ```
+- For **Board info** and **Flash ESP**:
+  ```sh
+  cargo install espflash --version 4.7.0 --locked
+  ```
+
+### Run from source
+
+Clone the repository and run from the root directory:
 
 ```sh
 rustup target add riscv32imc-unknown-none-elf
 cargo run --locked
 ```
 
-For board information and flashing from a source build, install the CLI with `cargo install espflash --version 4.7.0 --locked`. The portable Windows package already includes it.
+From the repository root, `cargo run` automatically preselects [`labs/esp32c3-test`](labs/esp32c3-test/README.md). Press **Space** with **Target** on **Auto** to compile it.
 
-## ESP32-C3 test firmware
+You can also pass an explicit project directory or compiled ELF file:
 
-From the Wirebench source root, `cargo run` preselects [labs/esp32c3-test](labs/esp32c3-test/README.md). Press **Space** with Target on **Auto** to build it. Look for **ELF32 / Riscv32** in the output, then press **3** and select your port with **P**. Review the file and board before confirming. The top-level Cargo project builds the desktop TUI and cannot be flashed to the board.
+```sh
+cargo run --locked -- /path/to/your/esp-project
+cargo run --locked -- /path/to/firmware.elf
+```
 
-An explicit directory or ELF file always overrides the default. Outside the checkout, a source build defaults to the current directory.
+Outside the source checkout, Wirebench defaults to the current directory.
+
+## Windows x64 portable bundle
+
+GitHub Actions produces `Wirebench-v0.1.0-windows-x64.zip` (plus a `.sha256` checksum) as a workflow artifact on manual runs and pushes of tags matching `v*`. Once downloaded:
+
+1. Extract the **entire** ZIP into a writable folder. Keep `wirebench.exe`, `espflash.exe`, `firmware`, and `labs` together.
+2. Open `wirebench.exe` or run `.\wirebench.exe` in Windows Terminal.
+3. Press any key after the intro to inspect the bundled ESP32-C3 ELF — no board or Rust toolchain required.
+
+> **Note:** The portable build is unsigned. The executable and offline inspection have been tested under Wine; physical Windows COM ports still need hardware verification.
+
+See [docs/windows.txt](docs/windows.txt) for the bundled quick-start card.
+
+## ESP32-C3 demo
+
+The included [`labs/esp32c3-test`](labs/esp32c3-test/README.md) firmware targets **ESP32-C3** boards with native USB Serial/JTAG and an active-low LED on GPIO8 (such as the ESP32-C3 SuperMini). It prints uptime once a second and accepts interactive serial commands (`ping`, `status`, `pause`, `resume`, `help`, `led on`, `led off`, `led toggle`, `led blink`).
+
+To build manually from the CLI, run Cargo **inside** `labs/esp32c3-test` so it reads [`.cargo/config.toml`](labs/esp32c3-test/.cargo/config.toml):
+
+```sh
+cd labs/esp32c3-test
+cargo build --release --locked
+```
+
+In Wirebench:
+1. **1 · Build firmware** — Leave **Target** on **Auto** and **Profile** on **Release**, then press **Space**.
+2. **2 · Inspect ELF** — Press **Space**. Expect **ELF32 / Riscv32**.
+3. **3 · Flash ESP** — Select your port with **P**, press **Space** to review the file and board, then **Y** to flash.
+4. **4 · Serial monitor** — Press **Space** (default 115200 baud). Press **Enter**, type `ping`, and press **Enter** again.
 
 ## Learn ELF on Linux without hardware
 
-With a recent stable Rust toolchain on Linux, run this from the repository root.
+[`labs/hello-elf`](labs/hello-elf/src/main.rs) is a small host program that averages simulated sensor readings. On Linux (where host builds produce ELF binaries), run:
 
 ```sh
 cargo run --locked -- labs/hello-elf
 ```
 
-1. Press **Space** to build the included Rust program in Release mode. The output shows the Cargo command and the executable it selected.
-2. Press **2**, then **Space**. Look for the CPU architecture, entry address and section sizes. A host executable is expected here. Wirebench blocks x86-64 files from ESP flashing.
-3. Open [the sample](labs/hello-elf/src/main.rs) in an editor. Change both occurrences of `128` on the **SAMPLES** declaration to `4096`. Save.
-4. Press **1**, **Space**, then wait for the build to finish. Press **2**, **Space** again. Compare `.rodata` with the previous result. The larger array adds 3,968 bytes of constant data. Linker alignment may affect the exact change.
-5. For a second experiment, press **1** and move down to **Profile**. Press **Enter** to toggle Debug, then rebuild and inspect. Compare the total file size with the code size.
+1. Press **Space** to build in Release mode.
+2. Press **2**, then **Space** to inspect the host ELF (Wirebench blocks `x86-64` binaries from ESP flashing).
+3. Change both occurrences of `128` on `SAMPLES` in [`labs/hello-elf/src/main.rs`](labs/hello-elf/src/main.rs) to `4096`, rebuild, and inspect again to see `.rodata` grow by ~3,968 bytes.
+4. Toggle **Profile** to **Debug**, rebuild, and compare file size against code size.
 
-The program averages a slice of simulated sensor readings. Run it separately with `cargo run --manifest-path labs/hello-elf/Cargo.toml`. It runs on your computer. It does not contain ESP firmware.
+On Windows and macOS, `hello-elf` still compiles and passes its tests, though its host executable uses PE/Mach-O rather than ELF.
 
-| ELF section | What to look for |
+| ELF section | What it holds |
 | --- | --- |
 | `.text` | Machine instructions generated from Rust and its dependencies |
-| `.rodata` | Constants such as the sample array |
+| `.rodata` | Read-only constants such as the sample array |
 | `.data` | Writable variables with initial values |
-| `.bss` | Space reserved for zero-initialized variables in memory |
+| `.bss` | Reserved space for zero-initialized variables |
 
-An executable may have other sections or use different section names. The chart scales the displayed sections to the largest one. Debug information, alignment and the flash image format all affect size. The chart does not estimate remaining flash capacity.
+## Working with a board
 
-## Work with a board
+1. Connect the board with a data-capable USB cable. Press **5**, then **P** to pick a port, and **Space** for chip info (this may reset the board).
+2. Only build Rust projects you trust — Cargo can execute arbitrary `build.rs` scripts. Leave **Target** empty to use the project's `.cargo/config.toml`, or press **E** to set a target triple explicitly (**Ctrl+U** clears it).
+3. Wirebench resolves the executable from Cargo's JSON output. If a project builds multiple binaries, a picker lets you choose one. Use **F** to open an existing ELF directly.
+4. **3 · Flash ESP** checks that the binary is a little-endian 32-bit RISC-V or Xtensa ELF with a loadable segment before presenting the confirmation dialog. That check cannot identify the exact board model — verify compatibility yourself before pressing **Y**.
+5. **4 · Serial monitor** uses 8N1 and appends `LF` to sent lines. Press **X** to release the port before flashing or reading board info. Monitor and flash baud rates are independent and both default to **115200**.
 
-Wirebench uses Cargo from your PATH. **Board info** and **Flash ESP** also require the external `espflash` CLI. The serial monitor runs directly in Rust.
+Settings persist for the current session. Only one background job runs at a time.
 
-```sh
-cargo install espflash --version 4.7.0 --locked
-cargo run --locked -- /path/to/your/esp-project
-```
+## Serial port permissions
 
-You can also open a compiled ELF directly with `cargo run --locked -- /path/to/firmware`. Rust executables often have no filename extension. Raw BIN files are unsupported.
+Press **A** in **Flash ESP**, **Serial monitor**, or **Board info** to check access details for the selected port without opening or resetting the board.
 
-1. Connect the board with a data cable. Press **5**, then **P**. Choose the port with the arrow keys and **Enter**. Press **Space** for chip information. This may reset the board.
-2. Use a Rust project configured for that exact chip, including the toolchain, linker scripts and target it needs. Only build projects you trust, as Cargo can execute build scripts. **1** builds in the selected directory. An empty Target uses Cargo defaults, including the project's `.cargo/config.toml`. Without a configured target, Cargo typically builds for your computer. Use **E** on Target to enter a target triple. Clear it with **Ctrl+U**, then **Enter**.
-3. The executable comes from Cargo's JSON output. If several binaries are produced, choose one. **2** lets you inspect the result offline. **F** also opens a file picker.
-4. **3** opens the flash form. Check the ELF and port, then press **Space**. Wirebench checks for a little-endian 32-bit RISC-V or Xtensa executable with a loadable segment. This cannot identify the exact board. Check compatibility yourself. **Y** writes firmware through `espflash flash`. **Esc** cancels the review. Flashing overwrites device contents. Keep power connected until it finishes.
-5. **4** opens the serial monitor form. Set the baud rate to match your firmware and press **Space**. **Enter** opens the send field. Press **Enter** again to send a line with LF. **X** releases the port. Monitor and flash baud rates are independent and default to 115200.
+- **Linux** — If a port is locked, Wirebench shows the device path and group. On supported desktops, **A** offers a temporary ACL grant via `/usr/bin/pkexec` and `/usr/bin/setfacl` for root-owned `ttyACM` / `ttyUSB` devices (no permanent rule or group change; expires on unplug). Never type a password into Wirebench.
+- **Windows** — [Serial devices are opened exclusively](https://learn.microsoft.com/en-us/windows/win32/devio/communications-resource-handles). Close other serial monitors or IDEs, verify the COM number in Device Manager, and rescan with **P** then **R**.
+- **macOS** — Approve USB accessories when prompted, close other monitors, and select the matching `/dev/cu.*` port.
 
-Settings last for the current session. One job runs at a time. The log retains the latest 1,000 entries. The serial monitor is text-oriented, uses 8N1 and flushes partial lines on an idle timeout. It is not a binary capture tool.
-
-## Serial access on different computers
-
-Select a port with **P**. In Flash ESP, Serial monitor or Board info, press **A** to view access details. The port list checks Unix file permissions without opening or resetting the board. A port can still be busy or blocked by the OS.
-
-- **Linux** — If an operation encounters a locked port, Wirebench shows the device and its group. On supported desktops **A** in that dialog requests temporary read/write access for your current account. Use **Esc** to leave permissions unchanged. After the system approves the request, press **Space** to retry. Flash still requires a separate review.
-- **Windows** — Close other serial tools and check the COM number in Device Manager. [Windows opens serial devices exclusively](https://learn.microsoft.com/en-us/windows/win32/devio/communications-resource-handles).
-- **macOS** — Check [USB accessory approval](https://support.apple.com/en-us/102282) where applicable, close other monitors and choose the matching `/dev/cu.*` port.
-
-The Linux request is optional. It requires a working desktop authorization agent, [pkexec](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html) and [setfacl](https://man7.org/linux/man-pages/man1/setfacl.1.html) in `/usr/bin`. It applies to a root-owned USB serial device (`ttyACM` or `ttyUSB`) whose group has read/write access. Only the system ACL utility runs with elevated rights. The grant belongs to the device node and normally expires on unplug. No permanent rule or group change is made. If your system lacks these tools or uses a different policy, contact its administrator. Never type a password into Wirebench.
-
-## Keyboard
+## Keyboard shortcuts
 
 | Keys | Action |
 | --- | --- |
-| 1–5, Tab / Shift+Tab, ← → | Switch tool |
-| ↑ ↓ or K / J | Select a field or list item |
-| Enter / E | Open or toggle a field / edit it directly |
-| Space | Run the selected tool or review a flash |
-| P / F | Pick a port / open an ELF |
-| R in port picker | Scan again |
-| A | Show port access details, or request access when offered in the dialog |
-| Ctrl+U / Esc | Clear input / dismiss dialog |
-| PgUp / PgDn / End | Scroll output / resume live output |
-| L | Clear output |
-| X | Stop monitor or request task cancellation |
-| ? / F1 | Show the current tool's guide |
-| Q | Quit when idle |
+| `1`–`5`, `Tab` / `Shift+Tab`, `←` `→` | Switch tool |
+| `↑` `↓` or `K` / `J` | Move between fields or list items |
+| `Enter` / `E` | Open or toggle a field / edit directly |
+| `Space` | Run the selected tool or open flash review |
+| `P` / `F` | Pick a serial port / pick an ELF file |
+| `R` (in port picker) | Rescan serial ports |
+| `A` | Show port access details (or request access on Linux) |
+| `Ctrl+U` / `Esc` | Clear input / dismiss dialog |
+| `PgUp` / `PgDn` / `End` | Scroll output / resume live output |
+| `L` | Clear output log |
+| `X` | Stop monitor or cancel running task |
+| `?` / `F1` | Show guide for the active tool |
+| `Q` | Quit when idle |
 
-Path inputs accept absolute paths or paths relative to the directory where you started Wirebench. They do not expand shell expressions. In the project picker, enter a directory and choose **Select this Cargo project**.
+Path fields accept absolute paths or paths relative to the working directory where Wirebench was started (no shell expansion). In the project picker, enter a directory and choose **Select this Cargo project**.
 
 ## Troubleshooting
 
-- **No ports** — Check the cable and OS device permissions. Close competing monitors. Press **R** to rescan or **E** to enter a port manually. espflash may require an enumerated device.
-- **No executable** — A library alone produces no runnable binary. Build a project with a binary target or use **F** to select a prebuilt ELF.
-- **Unsupported architecture** — Check the project's target and toolchain. Changing a filename extension cannot convert a host executable to firmware.
-- **Missing espflash** — Check `espflash --version` in the same terminal. On Windows, Wirebench first checks the folder containing its executable. It then checks PATH and the bin directory in CARGO_HOME or the default user Cargo directory.
+- **`error[E0463]: can't find crate for core` (`riscv32imc-unknown-none-elf`)** — Install the ESP32-C3 Rust target:
+  ```sh
+  rustup target add riscv32imc-unknown-none-elf
+  ```
+- **`error: linker 'link.exe' not found` (Windows)** — Install **Build Tools for Visual Studio** with the **Desktop development with C++** workload (or run from *Developer PowerShell for VS*). Even cross-compiling firmware requires MSVC to link host `build.rs` scripts and proc macros.
+- **Building `labs/esp32c3-test` manually builds for the wrong target** — Run `cargo build --release --locked` from inside `labs/esp32c3-test` so Cargo reads `.cargo/config.toml`, or pass `--target riscv32imc-unknown-none-elf`.
+- **Missing `espflash`** — Verify `espflash --version` in the same terminal. On Windows, Wirebench checks the folder next to `wirebench.exe` first, then `PATH`, then `$CARGO_HOME/bin` (or `~/.cargo/bin`).
+- **No serial ports listed** — Check the USB cable (data, not charge-only), OS permissions, and competing serial tools. Press **R** to rescan or **E** to type a port name manually.
+- **No executable / unsupported architecture** — Library-only crates produce no binary, and renaming a host executable cannot turn it into ESP firmware. Check the project's binary target and Cargo target triple.
+
+## Repository layout
+
+```text
+src/
+  main.rs       CLI entry point, terminal lifecycle, startup defaults
+  app.rs        State machine, key handling, background job dispatch
+  tools.rs      Tool catalogue, Cargo/espflash builders, ELF inspection
+  job.rs        Background command runner and serial monitor worker
+  picker.rs     Serial port, directory, ELF, and binary pickers
+  access.rs     Passive port permission checks and Linux pkexec ACL flow
+  ui.rs         Ratatui layout, field guides, ELF chart, modals
+  ui/splash.rs  1.9s SharpNeTops ASCII intro
+labs/
+  esp32c3-test/ Sample ESP32-C3 firmware (native USB + GPIO8 LED)
+  hello-elf/    Host-side sensor average sample for ELF inspection
+scripts/
+  package_windows.py  Builds the portable Windows x64 ZIP + SHA-256
+docs/
+  windows.txt   Quick-start text bundled inside the Windows ZIP
+  wirebench.png Screenshot used in this README
+```
 
 ## Development
 
+Run the full check suite (mirrors [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+
 ```sh
-cargo fmt --check
+cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo test --locked --manifest-path labs/hello-elf/Cargo.toml
+cargo test --locked --lib --manifest-path labs/esp32c3-test/Cargo.toml
 cargo build --release --locked
 ```
 
-The Linux tests exercise a real Cargo build, ELF inspection, flash review, terminal layouts and a pseudo-terminal serial connection. No test writes to physical hardware.
+And for the ESP32-C3 firmware:
 
-To add a tool, register it in `Tool::ALL` and define its fields, action and guide in [tools.rs](src/tools.rs). Dispatch it in [app.rs](src/app.rs). Reuse [job.rs](src/job.rs) for background commands or add a device worker there. [ui.rs](src/ui.rs) renders the catalogue and field guidance. [picker.rs](src/picker.rs) handles serial and filesystem selection.
+```sh
+cd labs/esp32c3-test
+cargo fmt --check
+cargo clippy --release --locked -- -D warnings
+cargo build --release --locked
+```
 
-## Packaging and CI
+### Packaging the Windows ZIP locally
 
-[GitHub Actions](.github/workflows/ci.yml) runs desktop checks on Windows, Linux and macOS and builds the ESP32-C3 example. Manual runs and pushes of tags starting with `v` also produce a Windows ZIP and SHA-256 checksum as workflow artifacts. Publishing a release is a separate step.
+Requires **Python 3.11+** and the `riscv32imc-unknown-none-elf` Rust target:
 
-To build the ZIP locally on Windows x64, install Python 3.11 or newer and the Rust target above. Run `python scripts/package_windows.py` from the repository root. Find the result in `dist/`.
+```sh
+python scripts/package_windows.py
+```
+
+The archive and its `.sha256` file are written to `dist/`.
 
 ## License
 
-[MIT](LICENSE) © 2026 SharpNeTops. The portable bundle includes third-party notices under `licenses/`.
+[MIT](LICENSE) © 2026 SharpNeTops. The portable Windows bundle includes third-party notices under `licenses/`.
